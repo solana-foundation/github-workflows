@@ -185,6 +185,46 @@ Or run a new release to mainnet on every tag push for example.
 Or you can setup a matrix build for multiple programs and networks.
 Customize the workflow to your needs!
 
+### Audit fix
+
+`audit-fix.yml` opens a signed pull request on branch `fix/audit-advisories` that fixes known vulnerabilities in every lockfile tracked by git:
+
+- `pnpm-lock.yaml`: `pnpm audit --fix=override`, then `scripts/tidy-audit-fix.mjs` merges overlapping overrides pnpm writes for packages with several advisories, then `pnpm install --lockfile-only`
+- `package-lock.json`: `npm audit fix --package-lock-only`
+- `Cargo.lock`: `cargo update --recursive` for every crate `cargo audit` flags
+
+The repo's `minimumReleaseAge` is kept: `minimumReleaseAgeExclude` entries pnpm adds are reverted, and fixes that need a version still inside the cutoff are skipped with a warning until a later run. Every `Cargo.lock` is audited from the repo root, so the root `.cargo/audit.toml` applies to all of them.
+
+Each directory runs the pnpm version from its `packageManager` field and the Rust toolchain from its `rust-toolchain.toml`. The audits then re-run in a non-blocking `Verify audits pass` step that lists anything without a compatible fix.
+
+To ignore an advisory, add it to `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` or to `.cargo/audit.toml`. Do not pass `--ignore` or `--ignore-unfixable` to `pnpm audit`: in pnpm 11 they only write config and exit without auditing.
+
+```yaml
+name: Audit Fix
+
+on:
+  schedule:
+    - cron: "30 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: audit-fix
+  cancel-in-progress: false
+
+jobs:
+  audit-fix:
+    uses: solana-foundation/github-workflows/.github/workflows/audit-fix.yml@v0.6.0
+```
+
+Optional inputs:
+
+- `audit-level` (default `low`): minimum severity pnpm and npm fix and verify
+- `prettier` (default `false`): install dependencies and run the repo's prettier on the `package.json` and `pnpm-workspace.yaml` files pnpm rewrote
+
 ## How to setup Squads integration:
 
 In general its recommended to use the [Squads Multisig](https://docs.squads.so/main/getting-started/create-a-squad) or any other multisig plattform to manage your programs.

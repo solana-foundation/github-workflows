@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-12-01
+
+- Add `audit-fix.yml` reusable workflow: fixes pnpm, npm and cargo audit
+  advisories in every tracked lockfile and opens a signed pull request
+- Add `scripts/tidy-audit-fix.mjs` to merge overlapping overrides written by
+  `pnpm audit --fix=override`, which otherwise leave packages with several
+  advisories vulnerable, and to revert `minimumReleaseAgeExclude` entries
+  pnpm adds so fixes wait for the repo's release age
+
 ## [0.5.2] - 2026-08-04
 
 - Update all github-actions to v0.2.15 to fix a bug in v0.2.14
