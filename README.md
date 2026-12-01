@@ -190,14 +190,16 @@ Customize the workflow to your needs!
 `audit-fix.yml` opens a signed pull request on branch `fix/audit-advisories` that fixes known vulnerabilities in every lockfile tracked by git:
 
 - `pnpm-lock.yaml`: `pnpm audit --fix=override`, then `scripts/tidy-audit-fix.mjs` merges overlapping overrides pnpm writes for packages with several advisories, then `pnpm install --lockfile-only`
-- `package-lock.json`: `npm audit fix --package-lock-only`
+- `package-lock.json`: `npm audit fix --package-lock-only --ignore-scripts` (all severities)
 - `Cargo.lock`: `cargo update --recursive` for every crate `cargo audit` flags
 
-The repo's `minimumReleaseAge` is kept: `minimumReleaseAgeExclude` entries pnpm adds are reverted, and fixes that need a version still inside the cutoff are skipped with a warning until a later run. Every `Cargo.lock` is audited from the repo root, so the root `.cargo/audit.toml` applies to all of them.
+The repo's pnpm `minimumReleaseAge` is kept: `minimumReleaseAgeExclude` entries pnpm adds are reverted, and a directory whose exclusions cannot be restored to the default branch value is left untouched. With pnpm 11 or later, fixes that need a version still inside the cutoff are skipped with a warning until a later run; older pnpm versions do not name those versions, so the whole directory is left untouched instead. `npm audit fix` and `cargo update` have no release age gate and take the newest compatible versions, including in the dependency trees of the crates they update. Every `Cargo.lock` is audited from the repo root, so the root `.cargo/audit.toml` applies to all of them. Only `package.json`, `pnpm-workspace.yaml` and lockfiles are committed.
 
 Each directory runs the pnpm version from its `packageManager` field and the Rust toolchain from its `rust-toolchain.toml`. The audits then re-run in a non-blocking `Verify audits pass` step that lists anything without a compatible fix.
 
 To ignore an advisory, add it to `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml` or to `.cargo/audit.toml`. Do not pass `--ignore` or `--ignore-unfixable` to `pnpm audit`: in pnpm 11 they only write config and exit without auditing.
+
+Callers must enable "Allow GitHub Actions to create and approve pull requests" in the repository's Actions settings.
 
 ```yaml
 name: Audit Fix
@@ -222,7 +224,7 @@ jobs:
 
 Optional inputs:
 
-- `audit-level` (default `low`): minimum severity pnpm and npm fix and verify
+- `audit-level` (default `low`): minimum severity pnpm fixes and pnpm and npm verify
 - `prettier` (default `false`): install dependencies and run the repo's prettier on the `package.json` and `pnpm-workspace.yaml` files pnpm rewrote
 
 ## How to setup Squads integration:

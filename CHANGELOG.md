@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `pnpm audit --fix=override`, which otherwise leave packages with several
   advisories vulnerable, and to revert `minimumReleaseAgeExclude` entries
   pnpm adds so fixes wait for the repo's release age
+- Add `scripts/tidy-audit-fix.test.mjs`, run with `node --test scripts/`
 
 ## [0.5.2] - 2026-08-04
 
