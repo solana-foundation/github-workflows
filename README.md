@@ -193,7 +193,7 @@ Customize the workflow to your needs!
 - `package-lock.json`: `npm audit fix --package-lock-only --ignore-scripts` (all severities)
 - `Cargo.lock`: `cargo update --recursive` for every crate `cargo audit` flags
 
-The repo's pnpm `minimumReleaseAge` is kept: `minimumReleaseAgeExclude` entries pnpm adds are reverted, and a directory whose exclusions cannot be restored to the default branch value is left untouched. With pnpm 11 or later, fixes that need a version still inside the cutoff are skipped with a warning until a later run; older pnpm versions do not name those versions, so the whole directory is left untouched instead. `npm audit fix` and `cargo update` have no release age gate and take the newest compatible versions, including in the dependency trees of the crates they update. Every `Cargo.lock` is audited from the repo root, so the root `.cargo/audit.toml` applies to all of them. Only `package.json`, `pnpm-workspace.yaml` and lockfiles are committed.
+Every `Cargo.lock` is audited from the repo root, so the root `.cargo/audit.toml` applies to all of them. Only `package.json`, `pnpm-workspace.yaml` and lockfiles are committed.
 
 Each directory runs the pnpm version from its `packageManager` field and the Rust toolchain from its `rust-toolchain.toml`. The audits then re-run in a non-blocking `Verify audits pass` step that lists anything without a compatible fix.
 

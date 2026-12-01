@@ -49,25 +49,10 @@ jobs:
           }
           for lock in $(git ls-files '*pnpm-lock.yaml'); do
             dir=$(dirname "$lock")
-            age=$(cd "$dir" && pnpm config get minimumReleaseAgeExclude --json) || age="unreadable"
             (cd "$dir" && pnpm audit --audit-level="$AUDIT_LEVEL" --fix=override >/dev/null) || true
             [ -z "$(git status --porcelain -- "$dir/package.json" "$dir/pnpm-workspace.yaml")" ] && continue
-            drop=""
             ok=0
-            out=""
-            for attempt in 1 2 3; do
-              if ! out=$(cd "$dir" && node "$RUNNER_TEMP/tidy-audit-fix.mjs" $drop 2>&1); then break; fi
-              now=$(cd "$dir" && pnpm config get minimumReleaseAgeExclude --json) || now="unreadable"
-              if [ "$age" = "unreadable" ] || [ "$now" != "$age" ]; then out="minimumReleaseAgeExclude could not be kept at its default branch value"; break; fi
-              if out=$(cd "$dir" && pnpm install --lockfile-only 2>&1); then ok=1; break; fi
-              new=""
-              for p in $(grep -oE '[^ ]+@[0-9][^ ]* was published' <<<"$out" | sed -E 's/@[0-9][^ ]* was published$//' | sort -u); do
-                case " $drop " in *" $p "*) ;; *) new="$new $p" ;; esac
-              done
-              [ -z "$new" ] && break
-              echo "::warning::$dir: skipping fixes not yet past minimumReleaseAge:$new"
-              drop="$drop$new"
-            done
+            if out=$(cd "$dir" && node "$RUNNER_TEMP/tidy-audit-fix.mjs" 2>&1 && pnpm install --lockfile-only 2>&1); then ok=1; fi
             if [ "$ok" = 1 ] && git diff --quiet -- "$lock"; then
               ok=0
               out="no lockfile change"
