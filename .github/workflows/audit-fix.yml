@@ -134,20 +134,16 @@ jobs:
               || echo "::warning::prettier failed in $dir"
           done
 
+      - name: Keep only package and lock files
+        run: |
+          keep='(^|/)(package\.json|pnpm-workspace\.yaml|pnpm-lock\.yaml|package-lock\.json|Cargo\.lock)$'
+          git diff --name-only -z | grep -zvE "$keep" | xargs -r0 git checkout --
+          git ls-files --others --exclude-standard -z | grep -zvE "$keep" | xargs -r0 rm -f --
+          git status --short
+
       - uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
           branch: fix/audit-advisories
-          add-paths: |
-            package.json
-            pnpm-workspace.yaml
-            pnpm-lock.yaml
-            package-lock.json
-            Cargo.lock
-            **/package.json
-            **/pnpm-workspace.yaml
-            **/pnpm-lock.yaml
-            **/package-lock.json
-            **/Cargo.lock
           delete-branch: true
           sign-commits: true
           commit-message: "fix(deps): resolve dependency audit advisories"
