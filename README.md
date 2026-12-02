@@ -225,7 +225,6 @@ jobs:
 Optional inputs:
 
 - `audit-level` (default `low`): minimum severity pnpm fixes and pnpm and npm verify
-- `prettier` (default `false`): install dependencies and run the repo's prettier on the `package.json` and `pnpm-workspace.yaml` files pnpm rewrote
 
 ## How to setup Squads integration:
 
