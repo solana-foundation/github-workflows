@@ -25,7 +25,7 @@ function merge(entries) {
       const last = merged.at(-1);
       const c = last ? cmp(e.lo, last.hi) : 1;
       if (c < 0 || (c === 0 && last.hiIncl)) {
-        if (cmp(e.fix, last.fix) > 0) last.fix = e.fix;
+        if (cmp(e.fix, last.fix) > 0) { last.fix = e.fix; last.op = e.op; }
         const h = cmp(e.hi, last.hi);
         if (h > 0 || (h === 0 && e.hiIncl)) { last.hi = e.hi; last.hiIncl = e.hiIncl; }
         last.count++;

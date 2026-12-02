@@ -42,3 +42,8 @@ test('rewrites CRLF files with CRLF line endings', () => {
   const { yaml } = run('overrides:\r\n  a@<1.0.0: ^1.0.0\r\n  a@>=0.5.0 <1.2.0: ^1.2.0\r\n');
   assert.equal(yaml, "overrides:\r\n  'a@<1.2.0': '^1.2.0'\r\n");
 });
+
+test('keeps the operator of the winning fix version', () => {
+  const { yaml } = run('overrides:\n  a@<1.0.0: ^1.0.0\n  a@>=0.5.0 <1.2.0: ">=1.2.0"\n');
+  assert.equal(yaml, "overrides:\n  'a@<1.2.0': '>=1.2.0'\n");
+});
