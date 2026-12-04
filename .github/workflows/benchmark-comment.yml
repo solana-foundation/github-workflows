@@ -36,8 +36,11 @@ jobs:
         env:
           MODE: ${{ inputs.mode }}
           REPORT_PATH: ${{ inputs.report-path }}
+          MARKER: ${{ inputs.marker }}
         run: |
           case "$MODE" in cu|markdown) ;; *) echo "::error::mode must be cu or markdown"; exit 1 ;; esac
+          if [[ "$REPORT_PATH" == *$'\n'* || "$REPORT_PATH" == -* ]]; then echo "::error::report-path must be a single line and not start with -"; exit 1; fi
+          if [[ "$MODE" == markdown && ! "$MARKER" =~ ^\<!--.+--\>$ ]]; then echo "::error::marker must be a non-empty HTML comment"; exit 1; fi
           case "/$REPORT_PATH/" in //*|*/../*|*/./*|*/.git/*) echo "::error::report-path must be a plain repo-relative path"; exit 1 ;; esac
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -82,7 +85,7 @@ jobs:
           body="$RUNNER_TEMP/comment.md"
           { printf '%s\n' "$MARKER"; head -c 60000 "$REPORT_PATH"; } > "$body"
           id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
-            | jq -r --arg marker "$MARKER" '.[] | select(.body | startswith($marker)) | .id' | head -1)
+            | jq -r --arg marker "$MARKER" '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id' | head -1)
           if [ -n "$id" ]; then
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$body"
           else

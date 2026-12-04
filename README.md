@@ -282,6 +282,8 @@ Inputs:
 
 Give the benchmark job no `pull-requests: write` and keep `persist-credentials: false`, or the split protects nothing.
 
+The report is posted as `github-actions[bot]` as written, so code the benchmark runs (a dependency or build script) can still put any markdown in that one comment. It cannot approve, push or touch other pull requests.
+
 ## How to setup Squads integration:
 
 In general its recommended to use the [Squads Multisig](https://docs.squads.so/main/getting-started/create-a-squad) or any other multisig plattform to manage your programs.
