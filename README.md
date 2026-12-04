@@ -271,10 +271,6 @@ jobs:
     uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@v0.7.0
 ```
 
-Optional inputs:
-
-- `contributing-anchor` (default `before-you-start`): anchor in `CONTRIBUTING.md` that explains the issue-first workflow
-
 Checks report as `pr-hygiene / <check name>`; update any ruleset that requires them by their old names.
 
 ## How to setup Squads integration:
