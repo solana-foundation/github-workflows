@@ -235,7 +235,19 @@ Optional inputs:
 - **AI disclosure declared**: exactly one AI disclosure box from the pull request template must be checked, with `Tool and extent:` filled in when AI was used.
 - **No unreviewed AI attribution**: authors without write access must not leave AI tool attribution in the title, description, commits or branch name.
 
-The caller must use `pull_request_target`, so the checks can label, comment on and close pull requests from forks. The workflow never checks out or runs pull request code. Public repositories need an Actions event policy that allows `pull_request_target`: GitHub blocks it by default since December 2, 2026.
+The caller must use `pull_request_target`, so the checks can label, comment on and close pull requests from forks. The workflow never checks out or runs pull request code, and `pull_request_target` always runs the caller file from the default branch, so a pull request cannot change the checks it is judged by.
+
+Since December 2, 2026 GitHub blocks `pull_request_target` in public repositories unless an Actions event policy allows it; blocked runs end in `startup_failure` with no jobs. Add a repository policy that allows the event for the caller file only, in Settings > Actions > Policies or with:
+
+```sh
+gh api -X POST -H "X-GitHub-Api-Version: 2026-03-10" repos/<owner>/<repo>/actions/policies --input - <<'JSON'
+{"name":"Allow pull_request_target for pr-hygiene","enforcement":"active",
+ "conditions":{"workflow_path":{"include":[".github/workflows/pr-hygiene.yml"],"exclude":[]}},
+ "rules":[{"type":"restrict_action_events","parameters":{"allowed_events":["pull_request_target"]}}]}
+JSON
+```
+
+Keep the policy scoped to that path, so no other workflow can start on `pull_request_target`.
 
 ```yaml
 name: PR hygiene
