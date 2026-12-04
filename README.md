@@ -226,6 +226,62 @@ Optional inputs:
 
 - `audit-level` (default `low`): minimum severity pnpm fixes and pnpm and npm verify
 
+### Benchmark comment
+
+`benchmark-comment.yml` posts a benchmark result on a pull request without giving the code under test a write token. Run the benchmark in your own job with read-only permissions and upload the report as an artifact; this workflow then posts it from a separate job that checks out the base commit and never runs pull request code. Code in a job holding `pull-requests: write` could otherwise approve its own pull request when "Allow GitHub Actions to create and approve pull requests" is on.
+
+- `mode: cu` (default): diffs `cu_report.md` against the `cu_baseline.md` next to it on `main` with [`cu-benchmark`](https://github.com/solana-foundation/github-actions/tree/main/cu-benchmark)
+- `mode: markdown`: posts the file as is, updating the comment that starts with `marker`
+
+Pull requests from forks are skipped.
+
+```yaml
+name: Benchmark
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  compute-units:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - run: just test-and-benchmark
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark
+          path: tests/cu_report.md
+          retention-days: 1
+
+  comment:
+    needs: compute-units
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: solana-foundation/github-workflows/.github/workflows/benchmark-comment.yml@v0.7.0
+    with:
+      report-path: tests/cu_report.md
+```
+
+Inputs:
+
+- `report-path` (required): repo-relative path of the report; the artifact must hold a file with the same name at its root, which is what `upload-artifact` produces for a single file
+- `mode` (default `cu`): `cu` or `markdown`
+- `artifact` (default `benchmark`): name of the uploaded artifact
+- `marker` (default `<!-- benchmark -->`): `markdown` mode only
+
+Give the benchmark job no `pull-requests: write` and keep `persist-credentials: false`, or the split protects nothing.
+
 ## How to setup Squads integration:
 
 In general its recommended to use the [Squads Multisig](https://docs.squads.so/main/getting-started/create-a-squad) or any other multisig plattform to manage your programs.
