@@ -270,6 +270,61 @@ Grant `pull-requests: write` on the calling job only, pin the workflow to a rele
 
 The report is posted as `github-actions[bot]` as written, so code the benchmark runs (a dependency or build script) can still put any markdown in that one comment. It cannot approve, push or touch other pull requests.
 
+### PR hygiene
+
+`pr-hygiene.yml` runs three checks on pull requests from people who are not bots:
+
+- **Accepted issue linked**: authors without write access must link an open issue labelled `accepted` with a closing keyword (`Fixes #12`, `closes: #12`, an issue URL; the first 10 are checked), or write `Linked issue: trivial`. Otherwise the pull request is labelled `needs-issue`, gets a comment and is closed. When the check later passes, it clears the label and reopens the pull request, but only if this check closed it: someone else closing it, or a `stale` label, keeps it closed.
+- **Commits signed**: requests changes while any commit is unverified, and dismisses that review once every commit verifies. GitHub lists at most 250 commits per pull request, so enforce signing with the branch ruleset's "Require signed commits" too; this check is the explanation contributors see.
+- **No unreviewed AI attribution**: authors without write access must not leave AI tool attribution in the title, description, commits or branch name.
+
+The caller must use `pull_request_target`, so the checks can label, comment on and close pull requests from forks. The workflow never checks out or runs pull request code, and `pull_request_target` always runs the caller file from the default branch, so a pull request cannot change the checks it is judged by.
+
+Since December 2, 2026 GitHub blocks `pull_request_target` in public repositories unless an Actions event policy allows it; blocked runs end in `startup_failure` with no jobs. Once a repository has any event policy, that default block no longer applies to any of its workflows, so a policy scoped to `pr-hygiene.yml` alone would let every other workflow run on `pull_request_target` too. Add two policies in the repository's Settings > Actions > Policies:
+
+1. **Allow pr-hygiene**: target the workflow path `.github/workflows/pr-hygiene.yml` and allow the `pull_request_target` event.
+2. **Block it everywhere else**: target all workflows except `.github/workflows/pr-hygiene.yml` and allow every event except `pull_request_target`. This is an allowlist, so an event left off it is blocked for those workflows and their runs end in `startup_failure`.
+
+```yaml
+name: PR hygiene
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pr-hygiene-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-hygiene:
+    uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@v0.7.0
+```
+
+Every check runs by default. Turn one off with its input:
+
+```yaml
+jobs:
+  pr-hygiene:
+    uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@v0.7.0
+    with:
+      attribution: false
+```
+
+Optional inputs, all `true` by default:
+
+- `linked-issue`: accepted issue linked
+- `signed-commits`: commits signed
+- `attribution`: no unreviewed AI attribution
+
+A turned-off check reports as skipped. Checks report as `pr-hygiene / <check name>`; update any ruleset that requires them by their old names.
+
 ## How to setup Squads integration:
 
 In general its recommended to use the [Squads Multisig](https://docs.squads.so/main/getting-started/create-a-squad) or any other multisig plattform to manage your programs.
