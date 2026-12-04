@@ -226,6 +226,48 @@ Optional inputs:
 
 - `audit-level` (default `low`): minimum severity pnpm fixes and pnpm and npm verify
 
+### PR hygiene
+
+`pr-hygiene.yml` runs four checks on pull requests from people who are not bots:
+
+- **Accepted issue linked**: authors without write access must link an issue labelled `accepted` with a closing keyword (`Fixes #12`, `closes: #12`, an issue URL), or write `Linked issue: trivial`. Otherwise the pull request is labelled `needs-issue`, gets a comment and is closed. Once the description links an accepted issue, the check clears the label and reopens the pull request, unless someone else closed it or it is labelled `stale`.
+- **Commits signed**: requests changes while any commit is unverified, and dismisses that review once every commit verifies.
+- **AI disclosure declared**: exactly one AI disclosure box from the pull request template must be checked, with `Tool and extent:` filled in when AI was used.
+- **No unreviewed AI attribution**: authors without write access must not leave AI tool attribution in the title, description, commits or branch name.
+
+The caller must use `pull_request_target`, so the checks can label, comment on and close pull requests from forks. The workflow never checks out or runs pull request code. Public repositories need an Actions event policy that allows `pull_request_target`: GitHub blocks it by default since December 2, 2026.
+
+```yaml
+name: PR hygiene
+
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: pr-hygiene-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-hygiene:
+    uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@v0.7.0
+    with:
+      reason: "This is a deployed on-chain program: account layouts and instruction interfaces are expensive to change once anyone depends on them."
+```
+
+Inputs:
+
+- `reason` (required): why this repository wants an accepted issue first, shown in the comment on closed pull requests
+- `contributing-anchor` (default `before-you-start`): anchor in `CONTRIBUTING.md` that explains the issue-first workflow
+
+Checks report as `pr-hygiene / <check name>`; update any ruleset that requires them by their old names.
+
 ## How to setup Squads integration:
 
 In general its recommended to use the [Squads Multisig](https://docs.squads.so/main/getting-started/create-a-squad) or any other multisig plattform to manage your programs.
