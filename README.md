@@ -226,14 +226,16 @@ Optional inputs:
 
 - `audit-level` (default `low`): minimum severity pnpm fixes and pnpm and npm verify
 
-### Benchmark comment
+### CU benchmark
 
-`benchmark-comment.yml` posts a benchmark result on a pull request without giving the code under test a write token. Run the benchmark in your own job with read-only permissions and upload the report as an artifact; this workflow then posts it from a separate job that checks out the base commit and never runs pull request code. Code in a job holding `pull-requests: write` could otherwise approve its own pull request when "Allow GitHub Actions to create and approve pull requests" is on.
+`cu-benchmark.yml` runs a program's compute-unit benchmark on every pull request and posts the per-instruction deltas against `main` as a comment, using [`cu-benchmark`](https://github.com/solana-foundation/github-actions/tree/main/cu-benchmark).
 
-- `mode: cu` (default): diffs `cu_report.md` against the `cu_baseline.md` next to it on `main` with [`cu-benchmark`](https://github.com/solana-foundation/github-actions/tree/main/cu-benchmark)
-- `mode: markdown`: posts the file as is, updating the comment that starts with `marker`
+It runs in two jobs, so the code under test never holds a token that can write to the pull request:
 
-Pull requests from forks are skipped.
+1. **Run benchmark** (`contents: read`): checks out the pull request without persisting credentials, runs the repository's `./.github/actions/setup` with `rust-cache-key`, runs `command`, and uploads the report.
+2. **Comment compute units** (`pull-requests: write`): checks out the base commit, copies the one report file into place and posts the comment. It never runs pull request code, and it is skipped for pull requests from forks.
+
+A job that holds `pull-requests: write` while running pull request code could approve its own pull request when "Allow GitHub Actions to create and approve pull requests" is on.
 
 ```yaml
 name: Benchmark
@@ -243,44 +245,24 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
-  compute-units:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup
-      - run: just test-and-benchmark
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: benchmark
-          path: tests/integration-tests/cu_report.md
-          retention-days: 1
-
-  comment:
-    needs: compute-units
-    permissions:
-      contents: read
-      pull-requests: write
-    uses: solana-foundation/github-workflows/.github/workflows/benchmark-comment.yml@v0.7.0
+  benchmark:
+    uses: solana-foundation/github-workflows/.github/workflows/cu-benchmark.yml@v0.7.0
     with:
       report-path: tests/integration-tests/cu_report.md
 ```
 
 Inputs:
 
-- `report-path` (required): repo-relative path of the report; the artifact must hold a file with the same name at its root, which is what `upload-artifact` produces for a single file
-- `mode` (default `cu`): `cu` or `markdown`
-- `artifact` (default `benchmark`): name of the uploaded artifact
-- `marker` (default `<!-- benchmark -->`): `markdown` mode only
-
-Give the benchmark job no `pull-requests: write` and keep `persist-credentials: false`, or the split protects nothing.
+- `report-path` (required): repo-relative path of the `cu_report.md` the command writes; `cu_baseline.md` next to it on `main` is the baseline
+- `command` (default `just test-and-benchmark`): runs the benchmark; put any extra build steps in it or in the recipe
+- `rust-cache-key` (default `benchmark`): passed to `./.github/actions/setup`, the only setup input the workflow sets, so any other setup a benchmark needs goes in the setup action's defaults or in `command`
 
 The report is posted as `github-actions[bot]` as written, so code the benchmark runs (a dependency or build script) can still put any markdown in that one comment. It cannot approve, push or touch other pull requests.
 
