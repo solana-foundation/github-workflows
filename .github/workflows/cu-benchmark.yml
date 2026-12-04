@@ -87,6 +87,6 @@ jobs:
           rm -f "$REPORT_PATH"
           cp "$src" "$REPORT_PATH"
 
-      - uses: solana-foundation/github-actions/cu-benchmark@e6ed2eb93c55eca911dbc711fb08683b42926a28 # v0.2.15
+      - uses: solana-foundation/github-actions/cu-benchmark@8212a4f3538d5394739ed89d9f381f04da5692af # v0.2.17
         with:
           report-path: ${{ inputs.report-path }}
