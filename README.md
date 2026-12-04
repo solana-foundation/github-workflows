@@ -236,7 +236,10 @@ Optional inputs:
 
 The caller must use `pull_request_target`, so the checks can label, comment on and close pull requests from forks. The workflow never checks out or runs pull request code, and `pull_request_target` always runs the caller file from the default branch, so a pull request cannot change the checks it is judged by.
 
-Since December 2, 2026 GitHub blocks `pull_request_target` in public repositories unless an Actions event policy allows it; blocked runs end in `startup_failure` with no jobs. In the repository's Settings > Actions > Policies, add a policy that targets the workflow path `.github/workflows/pr-hygiene.yml` and allows the `pull_request_target` event. Keep it scoped to that path, so no other workflow can start on `pull_request_target`.
+Since December 2, 2026 GitHub blocks `pull_request_target` in public repositories unless an Actions event policy allows it; blocked runs end in `startup_failure` with no jobs. Once a repository has any event policy, that default block no longer applies to any of its workflows, so a policy scoped to `pr-hygiene.yml` alone would let every other workflow run on `pull_request_target` too. Add two policies in the repository's Settings > Actions > Policies:
+
+1. **Allow pr-hygiene**: target the workflow path `.github/workflows/pr-hygiene.yml` and allow the `pull_request_target` event.
+2. **Block it everywhere else**: target all workflows except `.github/workflows/pr-hygiene.yml` and allow every event except `pull_request_target`. This is an allowlist, so an event left off it is blocked for those workflows and their runs end in `startup_failure`.
 
 ```yaml
 name: PR hygiene
