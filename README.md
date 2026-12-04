@@ -260,7 +260,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: benchmark
-          path: tests/cu_report.md
+          path: tests/integration-tests/cu_report.md
           retention-days: 1
 
   comment:
@@ -270,7 +270,7 @@ jobs:
       pull-requests: write
     uses: solana-foundation/github-workflows/.github/workflows/benchmark-comment.yml@v0.7.0
     with:
-      report-path: tests/cu_report.md
+      report-path: tests/integration-tests/cu_report.md
 ```
 
 Inputs:
