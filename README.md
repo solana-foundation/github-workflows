@@ -228,11 +228,10 @@ Optional inputs:
 
 ### PR hygiene
 
-`pr-hygiene.yml` runs four checks on pull requests from people who are not bots:
+`pr-hygiene.yml` runs three checks on pull requests from people who are not bots:
 
 - **Accepted issue linked**: authors without write access must link an issue labelled `accepted` with a closing keyword (`Fixes #12`, `closes: #12`, an issue URL), or write `Linked issue: trivial`. Otherwise the pull request is labelled `needs-issue`, gets a comment and is closed. Once the description links an accepted issue, the check clears the label and reopens the pull request, unless someone else closed it or it is labelled `stale`.
 - **Commits signed**: requests changes while any commit is unverified, and dismisses that review once every commit verifies.
-- **AI disclosure declared**: exactly one AI disclosure box from the pull request template must be checked, with `Tool and extent:` filled in when AI was used.
 - **No unreviewed AI attribution**: authors without write access must not leave AI tool attribution in the title, description, commits or branch name.
 
 The caller must use `pull_request_target`, so the checks can label, comment on and close pull requests from forks. The workflow never checks out or runs pull request code, and `pull_request_target` always runs the caller file from the default branch, so a pull request cannot change the checks it is judged by.
