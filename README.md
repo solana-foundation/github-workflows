@@ -245,7 +245,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
@@ -253,7 +252,10 @@ concurrency:
 
 jobs:
   benchmark:
-    uses: solana-foundation/github-workflows/.github/workflows/cu-benchmark.yml@v0.7.0
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: solana-foundation/github-workflows/.github/workflows/cu-benchmark.yml@<release commit SHA> # v0.7.0
     with:
       report-path: tests/integration-tests/cu_report.md
 ```
@@ -263,6 +265,8 @@ Inputs:
 - `report-path` (required): repo-relative path of the `cu_report.md` the command writes; `cu_baseline.md` next to it on `main` is the baseline
 - `command` (default `just test-and-benchmark`): runs the benchmark; put any extra build steps in it or in the recipe
 - `rust-cache-key` (default `benchmark`): passed to `./.github/actions/setup`, the only setup input the workflow sets, so any other setup a benchmark needs goes in the setup action's defaults or in `command`
+
+Grant `pull-requests: write` on the calling job only, pin the workflow to a release commit rather than a tag, and never pass `secrets` (or `secrets: inherit`): the benchmark job runs pull request code.
 
 The report is posted as `github-actions[bot]` as written, so code the benchmark runs (a dependency or build script) can still put any markdown in that one comment. It cannot approve, push or touch other pull requests.
 
