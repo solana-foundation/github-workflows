@@ -263,7 +263,23 @@ jobs:
     uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@v0.7.0
 ```
 
-Checks report as `pr-hygiene / <check name>`; update any ruleset that requires them by their old names.
+Every check runs by default. Turn one off with its input:
+
+```yaml
+jobs:
+  pr-hygiene:
+    uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@v0.7.0
+    with:
+      attribution: false
+```
+
+Optional inputs, all `true` by default:
+
+- `linked-issue`: accepted issue linked
+- `signed-commits`: commits signed
+- `attribution`: no unreviewed AI attribution
+
+A turned-off check reports as skipped. Checks report as `pr-hygiene / <check name>`; update any ruleset that requires them by their old names.
 
 ## How to setup Squads integration:
 

@@ -2,6 +2,22 @@ name: PR Hygiene
 
 on:
   workflow_call:
+    inputs:
+      linked-issue:
+        description: "Run the accepted issue linked check"
+        required: false
+        type: boolean
+        default: true
+      signed-commits:
+        description: "Run the commits signed check"
+        required: false
+        type: boolean
+        default: true
+      attribution:
+        description: "Run the no unreviewed AI attribution check"
+        required: false
+        type: boolean
+        default: true
 
 env:
   GH_TOKEN: ${{ github.token }}
@@ -13,7 +29,7 @@ env:
 jobs:
   linked_issue:
     name: Accepted issue linked
-    if: github.event.pull_request.user.type != 'Bot'
+    if: inputs.linked-issue && github.event.pull_request.user.type != 'Bot'
     permissions:
       contents: read
       issues: write
@@ -124,7 +140,7 @@ jobs:
 
   signed_commits:
     name: Commits signed
-    if: github.event.pull_request.user.type != 'Bot'
+    if: inputs.signed-commits && github.event.pull_request.user.type != 'Bot'
     permissions:
       contents: read
       pull-requests: write
@@ -183,7 +199,7 @@ jobs:
 
   attribution:
     name: No unreviewed AI attribution
-    if: github.event.pull_request.user.type != 'Bot'
+    if: inputs.attribution && github.event.pull_request.user.type != 'Bot'
     permissions:
       contents: read
       issues: write
