@@ -226,6 +226,50 @@ Optional inputs:
 
 - `audit-level` (default `low`): minimum severity pnpm fixes and pnpm and npm verify
 
+### CU benchmark
+
+`cu-benchmark.yml` runs a program's compute-unit benchmark on every pull request and posts the per-instruction deltas against `main` as a comment, using [`cu-benchmark`](https://github.com/solana-foundation/github-actions/tree/main/cu-benchmark).
+
+It runs in two jobs, so the code under test never holds a token that can write to the pull request:
+
+1. **Run benchmark** (`contents: read`): checks out the pull request without persisting credentials, runs the repository's `./.github/actions/setup` with `rust-cache-key`, runs `command`, and uploads the report.
+2. **Comment compute units** (`pull-requests: write`): checks out the base commit, copies the one report file into place and posts the comment. It never runs pull request code, and it is skipped for pull requests from forks.
+
+A job that holds `pull-requests: write` while running pull request code could approve its own pull request when "Allow GitHub Actions to create and approve pull requests" is on.
+
+```yaml
+name: Benchmark
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: solana-foundation/github-workflows/.github/workflows/cu-benchmark.yml@<release commit SHA> # v0.7.0
+    with:
+      report-path: tests/integration-tests/cu_report.md
+```
+
+Inputs:
+
+- `report-path` (required): repo-relative path of the `cu_report.md` the command writes; `cu_baseline.md` next to it on `main` is the baseline
+- `command` (default `just test-and-benchmark`): runs the benchmark; put any extra build steps in it or in the recipe
+- `rust-cache-key` (default `benchmark`): passed to `./.github/actions/setup`, the only setup input the workflow sets, so any other setup a benchmark needs goes in the setup action's defaults or in `command`
+
+Grant `pull-requests: write` on the calling job only, pin the workflow to a release commit rather than a tag, and never pass `secrets` (or `secrets: inherit`): the benchmark job runs pull request code.
+
+The report is posted as `github-actions[bot]` as written, so code the benchmark runs (a dependency or build script) can still put any markdown in that one comment. It cannot approve, push or touch other pull requests.
+
 ### PR hygiene
 
 `pr-hygiene.yml` runs three checks on pull requests from people who are not bots:

@@ -1,0 +1,92 @@
+name: CU Benchmark
+
+on:
+  workflow_call:
+    inputs:
+      report-path:
+        description: "Repo-relative path of the cu_report.md the command writes; its sibling cu_baseline.md is read from main"
+        required: true
+        type: string
+      command:
+        description: "Command that runs the benchmark and writes the report"
+        required: false
+        type: string
+        default: "just test-and-benchmark"
+      rust-cache-key:
+        description: "rust-cache-key passed to the repository's ./.github/actions/setup"
+        required: false
+        type: string
+        default: "benchmark"
+
+jobs:
+  benchmark:
+    name: Run benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Check inputs
+        env:
+          REPORT_PATH: ${{ inputs.report-path }}
+        run: |
+          if [[ "$REPORT_PATH" == *$'\n'* || "$REPORT_PATH" == -* ]]; then echo "::error::report-path must be a single line and not start with -"; exit 1; fi
+          case "/$REPORT_PATH/" in //*|*/../*|*/./*|*/.git/*) echo "::error::report-path must be a plain repo-relative path"; exit 1 ;; esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+        with:
+          rust-cache-key: ${{ inputs.rust-cache-key }}
+
+      - name: Run benchmark
+        env:
+          COMMAND: ${{ inputs.command }}
+        run: bash -eo pipefail -c "$COMMAND"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cu-report
+          path: ${{ inputs.report-path }}
+          if-no-files-found: error
+          retention-days: 1
+
+  comment:
+    name: Comment compute units
+    needs: benchmark
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cu-report
+          path: ${{ runner.temp }}/cu-report
+
+      - name: Place the report
+        env:
+          REPORT_PATH: ${{ inputs.report-path }}
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/cu-report/$(basename "$REPORT_PATH")"
+          if [ ! -f "$src" ] || [ -L "$src" ]; then
+            echo "::error::the cu-report artifact has no regular file named $(basename "$REPORT_PATH")"
+            exit 1
+          fi
+          mkdir -p "$(dirname "$REPORT_PATH")"
+          rm -f "$REPORT_PATH"
+          cp "$src" "$REPORT_PATH"
+
+      - uses: solana-foundation/github-actions/cu-benchmark@8212a4f3538d5394739ed89d9f381f04da5692af # v0.2.17
+        with:
+          report-path: ${{ inputs.report-path }}
