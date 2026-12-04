@@ -269,13 +269,10 @@ concurrency:
 jobs:
   pr-hygiene:
     uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@v0.7.0
-    with:
-      reason: "This is a deployed on-chain program: account layouts and instruction interfaces are expensive to change once anyone depends on them."
 ```
 
-Inputs:
+Optional inputs:
 
-- `reason` (required): why this repository wants an accepted issue first, shown in the comment on closed pull requests
 - `contributing-anchor` (default `before-you-start`): anchor in `CONTRIBUTING.md` that explains the issue-first workflow
 
 Checks report as `pr-hygiene / <check name>`; update any ruleset that requires them by their old names.

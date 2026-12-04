@@ -3,10 +3,6 @@ name: PR Hygiene
 on:
   workflow_call:
     inputs:
-      reason:
-        description: "Why this repository wants an accepted issue before code, shown to contributors whose pull request is closed for lacking one"
-        required: true
-        type: string
       contributing-anchor:
         description: "Anchor in CONTRIBUTING.md that explains the issue-first workflow"
         required: false
@@ -40,7 +36,6 @@ jobs:
           BODY: ${{ github.event.pull_request.body }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           STATE: ${{ github.event.pull_request.state }}
-          REASON: ${{ inputs.reason }}
           CONTRIBUTING_ANCHOR: ${{ inputs.contributing-anchor }}
         run: |
           if gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name' | grep -qxF "$LABEL"; then
@@ -116,7 +111,7 @@ jobs:
 
           Thanks for the pull request. We ask that every change references an issue a maintainer has accepted, and there isn't one linked here.
 
-          $REASON Agreeing on the approach in an issue first means nobody writes code that can't be merged. See [CONTRIBUTING.md]($REPO_URL/blob/$DEFAULT_BRANCH/CONTRIBUTING.md#$CONTRIBUTING_ANCHOR) for the full workflow.
+          Agreeing on the approach in an issue first means nobody writes code that can't be merged. See [CONTRIBUTING.md]($REPO_URL/blob/$DEFAULT_BRANCH/CONTRIBUTING.md#$CONTRIBUTING_ANCHOR) for the full workflow.
 
           Please [open an issue]($REPO_URL/issues/new) describing the change, or comment on the existing one. Once a maintainer has labelled it \`$ISSUE_LABEL\`, put \`Fixes #<issue>\` in this description: the check runs again, clears itself and reopens this pull request. Typos, broken links and comment-only fixes are exempt: write \`Linked issue: trivial\` instead.
           COMMENT
