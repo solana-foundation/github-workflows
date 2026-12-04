@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.7.0] - 2026-12-04
+
+- Add `pr-hygiene.yml` reusable workflow: requires an accepted linked issue,
+  signed commits and no unreviewed AI attribution on pull requests, each check
+  can be turned off with an input; callers need two Actions event policies,
+  see the README
+- Add `cu-benchmark.yml` reusable workflow: runs the compute-unit benchmark in
+  a read-only job and posts the per-instruction deltas against `main` from a
+  separate job that never runs pull request code
+
 ## [0.6.0] - 2026-12-01
 
 - Add `audit-fix.yml` reusable workflow: fixes pnpm, npm and cargo audit
