@@ -37,12 +37,18 @@ jobs:
             was_labeled=false
           fi
 
+          bot_commented() {
+            gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" --paginate \
+              | jq -es --arg marker "$MARKER" \
+                'add | any(.[]; .user.login == "github-actions[bot]" and (.body | startswith($marker)))' >/dev/null
+          }
+
           reopen_if_closed_by_check() {
-            [[ "$STATE" == "closed" ]] || return 0
-            if gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name' | grep -qxF stale; then
+            [[ "$STATE" == "closed" && "$was_labeled" == "true" ]] || return 0
+            if gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name' | grep -qixF stale; then
               return 0
             fi
-            if ! gh pr view "$PR_NUMBER" --json comments --jq '.comments[].body' | grep -qF "$MARKER"; then
+            if ! bot_commented; then
               return 0
             fi
             closer=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/events" --paginate \
@@ -74,22 +80,22 @@ jobs:
             exit 0
           fi
 
-          numbers=$(grep -oiE "\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+(#|https://github\.com/$GH_REPO/issues/)[0-9]+\b" <<<"$body" | grep -oE '[0-9]+$' | sort -u || true)
+          numbers=$(grep -oiE "\b(close[sd]?|fix(e[sd])?|resolve[sd]?):?[[:space:]]+(#|https://github\.com/$GH_REPO/issues/)[0-9]+\b" <<<"$body" | grep -oE '[0-9]+$' | sort -un | head -n 10 || true)
 
           for number in $numbers; do
             issue=$(gh api "repos/$GH_REPO/issues/$number" 2>/dev/null) || continue
             if jq -e '.pull_request' <<<"$issue" >/dev/null; then
               continue
             fi
-            if jq -e --arg label "$ISSUE_LABEL" '.labels[]? | select(.name == $label)' <<<"$issue" >/dev/null; then
+            if jq -e --arg label "$ISSUE_LABEL" '.state == "open" and any(.labels[]?; .name == $label)' <<<"$issue" >/dev/null; then
               clear_label
               echo "Issue #$number is $ISSUE_LABEL."
               exit 0
             fi
-            echo "::warning::Issue #$number is not labeled $ISSUE_LABEL."
+            echo "::warning::Issue #$number is not an open issue labeled $ISSUE_LABEL."
           done
 
-          echo "::error::No accepted issue linked. Add 'Fixes #<issue>' for an issue labeled $ISSUE_LABEL, or 'Linked issue: trivial' for a typo, broken link, or comment-only fix."
+          echo "::error::No accepted issue linked. Add 'Fixes #<issue>' for an open issue labeled $ISSUE_LABEL, or 'Linked issue: trivial' for a typo, broken link, or comment-only fix."
 
           gh label create "$LABEL" --color D93F0B --force \
             --description 'PR does not reference an issue a maintainer has accepted'
@@ -97,7 +103,7 @@ jobs:
             gh pr edit "$PR_NUMBER" --add-label "$LABEL"
           fi
 
-          if ! gh pr view "$PR_NUMBER" --json comments --jq '.comments[].body' | grep -qF "$MARKER"; then
+          if ! bot_commented; then
             gh pr comment "$PR_NUMBER" --body "$(cat <<COMMENT
           $MARKER
           Hi @$AUTHOR,
@@ -130,11 +136,11 @@ jobs:
       - name: Request changes while any commit is unsigned
         run: |
           unsigned=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER/commits" --paginate \
-            --jq '.[] | select(.commit.verification.verified == false) | "- `\(.sha[0:7])` \(.commit.message | split("\n")[0])"')
+            --jq '.[] | select(.commit.verification.verified == false) | "- \(.sha)"')
 
           mapfile -t review_ids < <(gh api "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" --paginate \
             | jq -r --arg marker "$MARKER" \
-              '.[] | select(.state == "CHANGES_REQUESTED" and (.body | startswith($marker))) | .id')
+              '.[] | select(.state == "CHANGES_REQUESTED" and .user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id')
 
           dismiss_all() {
             local id
@@ -157,7 +163,7 @@ jobs:
 
           if gh api "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" --paginate \
             | jq -e -s -r --arg marker "$marker" \
-              'any(.[][]; .state == "CHANGES_REQUESTED" and (.body | startswith($marker)))' >/dev/null; then
+              'any(.[][]; .state == "CHANGES_REQUESTED" and .user.login == "github-actions[bot]" and (.body | startswith($marker)))' >/dev/null; then
             echo "Changes already requested for these commits."
             exit 1
           fi
@@ -235,7 +241,7 @@ jobs:
           fi
 
           echo "::error::AI tool attribution left in the PR:"
-          echo "$hits"
+          tr -d '\r' <<<"$hits" | sed 's/^/  /'
 
           gh label create "$LABEL" --color D93F0B --force \
             --description 'PR description or commits carry AI tool attribution the author did not review'
