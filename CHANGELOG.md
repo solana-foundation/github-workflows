@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- Update all github-actions to v0.2.18; `verify-build` now also submits the
+  remote verification job on devnet
+- Update squads action to v0.5.2
+
 ## [0.7.0] - 2026-12-04
 
 - Add `pr-hygiene.yml` reusable workflow: requires an accepted linked issue,
