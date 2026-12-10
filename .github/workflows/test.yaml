@@ -19,16 +19,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: solana-foundation/github-actions/extract-versions@v0.2.15
+      - uses: solana-foundation/github-actions/extract-versions@8d8f1324ee835d4188cf8642415b7015e60b3fc8 # v0.2.18
         id: versions
 
-      - uses: solana-foundation/github-actions/setup-all@v0.2.15
+      - uses: solana-foundation/github-actions/setup-all@8d8f1324ee835d4188cf8642415b7015e60b3fc8 # v0.2.18
         with:
           solana_version: ${{ steps.versions.outputs.solana_version }}
           anchor_version: ${{ steps.versions.outputs.anchor_version }}
           node_version: 20
 
-      - uses: solana-foundation/github-actions/run-tests@v0.2.15
+      - uses: solana-foundation/github-actions/run-tests@8d8f1324ee835d4188cf8642415b7015e60b3fc8 # v0.2.18
         with:
           solana_version: ${{ steps.versions.outputs.solana_version }}
           anchor_version: ${{ steps.versions.outputs.anchor_version }}
