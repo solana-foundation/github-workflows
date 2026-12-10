@@ -467,7 +467,7 @@ jobs:
           program buffer)
         id: squads-transaction
         if: inputs.deploy && inputs.use-squads
-        uses: solana-foundation/squads-program-action@v0.5.2
+        uses: solana-foundation/squads-program-action@27ec48344d09096db3178318ea723d650fe51460 # v0.5.2
         with:
           rpc: ${{ env.DEPLOY_URL }}
           program: ${{ env.PROGRAM_ID }}
