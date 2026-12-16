@@ -1,0 +1,119 @@
+name: Dependabot Dedupe
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: "Repo-relative directory that holds package.json and pnpm-lock.yaml"
+        required: false
+        type: string
+        default: "."
+    secrets:
+      app-client-id:
+        description: "Client ID of a GitHub App with Contents read and write, installed on the calling repository"
+        required: true
+      app-private-key:
+        description: "Private key of that GitHub App"
+        required: true
+
+jobs:
+  dedupe:
+    name: Dedupe lockfile
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.dedupe.outputs.changed }}
+    steps:
+      - name: Check inputs
+        env:
+          WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        run: |
+          if [[ "$WORKING_DIRECTORY" == *$'\n'* || "$WORKING_DIRECTORY" == -* ]]; then echo "::error::working-directory must be a single line and not start with -"; exit 1; fi
+          case "/$WORKING_DIRECTORY/" in //*|*/../*|*/.git/*) echo "::error::working-directory must be a plain repo-relative path"; exit 1 ;; esac
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: ${{ inputs.working-directory }}/package.json
+
+      - name: Dedupe
+        id: dedupe
+        working-directory: ${{ inputs.working-directory }}
+        run: |
+          pnpm dedupe --lockfile-only --ignore-scripts --ignore-pnpmfile
+          if git diff --quiet -- pnpm-lock.yaml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.dedupe.outputs.changed == 'true'
+        with:
+          name: pnpm-lock
+          path: ${{ inputs.working-directory }}/pnpm-lock.yaml
+          if-no-files-found: error
+          retention-days: 1
+
+  commit:
+    name: Commit deduped lockfile
+    needs: dedupe
+    if: needs.dedupe.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pnpm-lock
+          path: ${{ runner.temp }}/pnpm-lock
+
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app-token
+        with:
+          client-id: ${{ secrets.app-client-id }}
+          private-key: ${{ secrets.app-private-key }}
+          permission-contents: write
+
+      - name: Commit to the Dependabot branch
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          WORKING_DIRECTORY: ${{ inputs.working-directory }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/pnpm-lock/pnpm-lock.yaml"
+          if [ ! -f "$src" ] || [ -L "$src" ]; then
+            echo "::error::the pnpm-lock artifact has no regular file named pnpm-lock.yaml"
+            exit 1
+          fi
+          lockfile=$(realpath -ms --relative-to=/ "/$WORKING_DIRECTORY/pnpm-lock.yaml")
+          base64 -w0 "$src" > "$RUNNER_TEMP/lockfile.b64"
+          jq -n \
+            --arg repo "$GITHUB_REPOSITORY" \
+            --arg branch "$BRANCH" \
+            --arg oid "$HEAD_SHA" \
+            --arg path "$lockfile" \
+            --rawfile contents "$RUNNER_TEMP/lockfile.b64" \
+            '{
+              query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { url } } }",
+              variables: {
+                input: {
+                  branch: { repositoryNameWithOwner: $repo, branchName: $branch },
+                  expectedHeadOid: $oid,
+                  message: { headline: "chore(deps): dedupe lockfile", body: "[dependabot skip]" },
+                  fileChanges: { additions: [{ path: $path, contents: $contents }] }
+                }
+              }
+            }' > "$RUNNER_TEMP/request.json"
+          gh api graphql --input "$RUNNER_TEMP/request.json" --jq '.data.createCommitOnBranch.commit.url'
