@@ -43,7 +43,17 @@ test('rewrites CRLF files with CRLF line endings', () => {
   assert.equal(yaml, "overrides:\r\n  'a@<1.2.0': '^1.2.0'\r\n");
 });
 
-test('keeps the operator of the winning fix version', () => {
+test('caps merged overrides at the fix major even when pnpm wrote >=', () => {
   const { yaml } = run('overrides:\n  a@<1.0.0: ^1.0.0\n  a@>=0.5.0 <1.2.0: ">=1.2.0"\n');
-  assert.equal(yaml, "overrides:\n  'a@<1.2.0': '>=1.2.0'\n");
+  assert.equal(yaml, "overrides:\n  'a@<1.2.0': '^1.2.0'\n");
+});
+
+test('caps a single >= override so a future major is never forced in', () => {
+  const { yaml } = run("overrides:\n  semver@>=7.0.0 <7.8.6: '>=7.8.6'\n");
+  assert.equal(yaml, "overrides:\n  'semver@>=7.0.0 <7.8.6': '^7.8.6'\n");
+});
+
+test('leaves overrides that are not advisory ranges untouched', () => {
+  const current = "overrides:\n  foo: '>=2.0.0'\n  bar@1: 1.2.3\n";
+  assert.equal(run(current).yaml, current);
 });

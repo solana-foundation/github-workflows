@@ -16,7 +16,7 @@ function merge(entries) {
     if (!k || !v) { out.push([key, value]); continue; }
     const name = k[1];
     if (!groups.has(name)) groups.set(name, []);
-    groups.get(name).push({ key, value, op: v[1], lo: parse(k[2] ?? '0.0.0'), hi: parse(k[4]), hiIncl: k[3] === '<=', fix: parse(v[2]) });
+    groups.get(name).push({ key, lo: parse(k[2] ?? '0.0.0'), hi: parse(k[4]), hiIncl: k[3] === '<=', fix: parse(v[2]) });
   }
   for (const [name, list] of groups) {
     list.sort((a, b) => cmp(a.lo, b.lo));
@@ -25,16 +25,16 @@ function merge(entries) {
       const last = merged.at(-1);
       const c = last ? cmp(e.lo, last.hi) : 1;
       if (c < 0 || (c === 0 && last.hiIncl)) {
-        if (cmp(e.fix, last.fix) > 0) { last.fix = e.fix; last.op = e.op; }
+        if (cmp(e.fix, last.fix) > 0) last.fix = e.fix;
         const h = cmp(e.hi, last.hi);
         if (h > 0 || (h === 0 && e.hiIncl)) { last.hi = e.hi; last.hiIncl = e.hiIncl; }
         last.count++;
       } else merged.push({ ...e, count: 1 });
     }
     for (const g of merged) {
-      if (g.count === 1) { out.push([g.key, g.value]); continue; }
+      if (g.count === 1) { out.push([g.key, `^${fmt(g.fix)}`]); continue; }
       const lo = cmp(g.lo, [0, 0, 0]) === 0 ? '' : `>=${fmt(g.lo)} `;
-      out.push([`${name}@${lo}<${fmt(g.fix)}`, `${g.op}${fmt(g.fix)}`]);
+      out.push([`${name}@${lo}<${fmt(g.fix)}`, `^${fmt(g.fix)}`]);
     }
   }
   return out;
@@ -64,14 +64,15 @@ if (existsSync(yamlFile)) {
   const original = new Map();
   const toEntries = (ls) => ls.filter(isEntry).map((l) => {
     const k = keyOf(l);
-    original.set(k, l);
-    return [k, unquote(l.slice(l.search(/:\s/) + 1).replace(/\s+#.*$/, ''))];
+    const v = unquote(l.slice(l.search(/:\s/) + 1).replace(/\s+#.*$/, ''));
+    original.set(k, { line: l, value: v });
+    return [k, v];
   });
   const [start, end] = region(lines, 'overrides');
   if (start !== -1) {
     if (!/^['"]?overrides['"]?\s*:\s*(#.*)?$/.test(lines[start])) fail(`unsupported overrides format in ${yamlFile}`);
     const body = lines.slice(start + 1, end);
-    const merged = merge(toEntries(body)).map(([k, v]) => original.get(k) ?? `  '${k}': '${v}'`);
+    const merged = merge(toEntries(body)).map(([k, v]) => original.get(k)?.value === v ? original.get(k).line : `  '${k}': '${v}'`);
     lines.splice(start + 1, end - start - 1, ...body.filter((l) => !isEntry(l)), ...merged);
   }
 

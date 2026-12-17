@@ -189,7 +189,7 @@ Customize the workflow to your needs!
 
 `audit-fix.yml` opens a signed pull request on branch `fix/audit-advisories` that fixes known vulnerabilities in every lockfile tracked by git:
 
-- `pnpm-lock.yaml`: `pnpm audit --fix=override`, then `scripts/tidy-audit-fix.mjs` merges overlapping overrides pnpm writes for packages with several advisories, then `pnpm install --lockfile-only`
+- `pnpm-lock.yaml`: `pnpm audit --fix=override`, then `scripts/tidy-audit-fix.mjs` merges overlapping overrides pnpm writes for packages with several advisories and caps every override at the fix's major (`^X`, not the `>=X` pnpm 10.15.1 writes), then `pnpm install --lockfile-only`
 - `package-lock.json`: `npm audit fix --package-lock-only --ignore-scripts` (all severities)
 - `Cargo.lock`: `cargo update --recursive` for every crate `cargo audit` flags
 

@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- `tidy-audit-fix.mjs` writes advisory overrides as `^X` instead of `>=X`, so a
+  later lockfile refresh can never force a new major version into dependents;
+  pnpm 10.15.1 writes `>=X`
+
 ## [0.7.1] - 2026-12-10
 
 - Update all github-actions to v0.2.18, pinned to its commit SHA;
