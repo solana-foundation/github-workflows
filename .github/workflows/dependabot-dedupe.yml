@@ -8,13 +8,6 @@ on:
         required: false
         type: string
         default: "."
-    secrets:
-      app-client-id:
-        description: "Client ID of a GitHub App with Contents read and write, installed on the calling repository"
-        required: true
-      app-private-key:
-        description: "Private key of that GitHub App"
-        required: true
 
 jobs:
   dedupe:
@@ -70,23 +63,17 @@ jobs:
     if: needs.dedupe.outputs.changed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions: {}
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: pnpm-lock
           path: ${{ runner.temp }}/pnpm-lock
 
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        id: app-token
-        with:
-          client-id: ${{ secrets.app-client-id }}
-          private-key: ${{ secrets.app-private-key }}
-          permission-contents: write
-
       - name: Commit to the Dependabot branch
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ github.token }}
           WORKING_DIRECTORY: ${{ inputs.working-directory }}
           BRANCH: ${{ github.event.pull_request.head.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}

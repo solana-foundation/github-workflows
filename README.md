@@ -327,40 +327,35 @@ A turned-off check reports as skipped. Checks report as `pr-hygiene / <check nam
 
 ### Dependabot dedupe
 
-`dependabot-dedupe.yml` runs `pnpm dedupe` on Dependabot pull requests that change `pnpm-lock.yaml` and commits the result to the Dependabot branch, so a `pnpm dedupe --check` step in CI passes without a manual fix.
+`dependabot-dedupe.yml` runs `pnpm dedupe` on Dependabot pull requests that change `pnpm-lock.yaml` and commits the result to the Dependabot branch with the workflow's `GITHUB_TOKEN`, so a `pnpm dedupe --check` step in CI passes without a manual fix. It needs no GitHub App and no secrets.
 
-It runs in two jobs, so the job that reads pull request files never holds the App key:
+It runs in two jobs, so the job that reads pull request files never holds a write token:
 
-1. **Dedupe lockfile** (`contents: read`, no secrets): checks out the pull request head without persisting credentials, installs the pnpm version from the `packageManager` field in `working-directory`'s `package.json`, runs `pnpm dedupe --lockfile-only --ignore-scripts --ignore-pnpmfile`, which installs nothing and runs no package or pnpmfile code, and uploads the lockfile if it changed.
-2. **Commit deduped lockfile** (no `GITHUB_TOKEN` permissions): mints a GitHub App token and commits the lockfile with the GraphQL `createCommitOnBranch` mutation. It never checks out pull request code.
+1. **Dedupe lockfile** (`contents: read`): checks out the pull request head without persisting credentials, installs the pnpm version from the `packageManager` field in `working-directory`'s `package.json`, runs `pnpm dedupe --lockfile-only --ignore-scripts --ignore-pnpmfile`, which installs nothing and runs no package or pnpmfile code, and uploads the lockfile if it changed.
+2. **Commit deduped lockfile** (`contents: write`): commits the lockfile with the GraphQL `createCommitOnBranch` mutation. It never checks out pull request code.
 
 The commit:
 
 - is signed by GitHub, so it passes "Require signed commits"
-- triggers the pull request's CI on the new commit
 - fails instead of overwriting if Dependabot pushed again after the run started
 - carries `[dependabot skip]`, so Dependabot can still rebase the pull request and overwrite the commit; the workflow then dedupes again
 
-The workflow only runs on pull requests Dependabot opened from a branch in the same repository. The run triggered by the App's own commit finds nothing to dedupe and commits nothing.
+The workflow only runs on pull requests Dependabot opened from a branch in the same repository.
 
-The CI runs that commit triggers have the App, not Dependabot, as `github.actor`, so GitHub does not apply its [Dependabot restrictions](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-on-actions) to them: they get the repository's Actions secrets and default `GITHUB_TOKEN` permissions while running the updated dependencies. Only call this workflow from repositories where pull request jobs that install dependencies run with a read-only `GITHUB_TOKEN` and no secrets.
+GitHub holds the workflow runs that a `GITHUB_TOKEN` commit triggers until a maintainer approves them, so approve the pending runs on the pull request to start CI on the deduped commit. Those runs are started by `github-actions[bot]`, not Dependabot, so GitHub does not apply its [Dependabot restrictions](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-on-actions) to them: they get the repository's Actions secrets and default `GITHUB_TOKEN` permissions while running the updated dependencies. Review the update before approving. The approved run of this workflow finds nothing to dedupe and commits nothing.
 
-Setup:
-
-1. Create a GitHub App with the repository permission Contents: Read and write, and install it on the repositories that call this workflow.
-2. Add its client ID and a private key as Actions secrets (not Dependabot secrets), for the organization or the repository. Dependabot-triggered `pull_request_target` runs get Actions secrets unless Dependabot created the pull request's base branch; a run without them fails in the `Commit deduped lockfile` job when it creates the token.
-3. The caller uses `pull_request_target`, so public repositories need Actions event policies as described under [PR hygiene](#pr-hygiene): add the caller's path to the policy that allows `pull_request_target` and exclude it from the one that blocks it everywhere else.
+The caller uses `pull_request` and grants `contents: write`; Dependabot-triggered runs get a read-only `GITHUB_TOKEN` unless the workflow's `permissions` raise it.
 
 ```yaml
 name: Dependabot dedupe
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
     paths: [pnpm-lock.yaml]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: dependabot-dedupe-${{ github.event.pull_request.number }}-${{ github.actor }}
@@ -369,16 +364,11 @@ concurrency:
 jobs:
   dedupe:
     uses: solana-foundation/github-workflows/.github/workflows/dependabot-dedupe.yml@<release commit SHA> # v0.8.0
-    secrets:
-      app-client-id: ${{ secrets.DEDUPE_APP_CLIENT_ID }}
-      app-private-key: ${{ secrets.DEDUPE_APP_PRIVATE_KEY }}
 ```
 
 Optional inputs:
 
 - `working-directory` (default `.`): repo-relative directory that holds `package.json` and `pnpm-lock.yaml`; match it in the caller's `paths` filter
-
-Pass the two secrets explicitly rather than with `secrets: inherit`.
 
 ## How to setup Squads integration:
 
