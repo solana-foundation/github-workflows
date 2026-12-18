@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tidy-audit-fix.mjs` writes advisory overrides as `^X` instead of `>=X`, so a
   later lockfile refresh can never force a new major version into dependents;
   pnpm 10.15.1 writes `>=X`
+- `pr-hygiene.yml` adds an account age check: authors without write access
+  need a GitHub account at least `minimum-account-age-days` old; on by
+  default at 30 days, `0` turns it off
 
 ## [0.7.1] - 2026-12-10
 

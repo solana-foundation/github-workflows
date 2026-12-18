@@ -18,6 +18,11 @@ on:
         required: false
         type: boolean
         default: true
+      minimum-account-age-days:
+        description: "Minimum age in days of the author's GitHub account; 0 or less turns the check off"
+        required: false
+        type: number
+        default: 30
 
 env:
   GH_TOKEN: ${{ github.token }}
@@ -27,6 +32,35 @@ env:
   DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
 
 jobs:
+  account_age:
+    name: Account age
+    if: inputs.minimum-account-age-days > 0 && github.event.pull_request.user.type != 'Bot'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require an author account older than the minimum age
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          MIN_DAYS: ${{ inputs.minimum-account-age-days }}
+        run: |
+          permission=$(gh api "repos/$GH_REPO/collaborators/$AUTHOR/permission" 2>/dev/null | jq -r '.permission // "none"')
+          if [[ "$permission" == "admin" || "$permission" == "write" || "$permission" == "maintain" ]]; then
+            echo "Author has $permission access; skipping."
+            exit 0
+          fi
+
+          days=$(gh api "users/$AUTHOR" --jq '(now - (.created_at | fromdateiso8601)) / 86400 | floor')
+
+          if jq -en --argjson days "$days" --argjson min "$MIN_DAYS" '$days >= $min' >/dev/null; then
+            echo "Account @$AUTHOR is $days days old."
+            exit 0
+          fi
+
+          echo "::error::Account @$AUTHOR is $days days old; pull requests need an account at least $MIN_DAYS days old."
+          exit 1
+
   linked_issue:
     name: Accepted issue linked
     if: inputs.linked-issue && github.event.pull_request.user.type != 'Bot'
