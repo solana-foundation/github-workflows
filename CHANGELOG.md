@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-18
+
+- Add `dependabot-dedupe.yml` reusable workflow: on Dependabot pull requests
+  that change `pnpm-lock.yaml`, runs `pnpm dedupe` and commits the result to
+  the Dependabot branch with the workflow's `GITHUB_TOKEN`; CI on the dedupe
+  commit waits for a maintainer to approve the run, see the README
 - `tidy-audit-fix.mjs` writes advisory overrides as `^X` instead of `>=X`, so a
   later lockfile refresh can never force a new major version into dependents;
   pnpm 10.15.1 writes `>=X`
