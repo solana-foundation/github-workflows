@@ -272,8 +272,9 @@ The report is posted as `github-actions[bot]` as written, so code the benchmark 
 
 ### PR hygiene
 
-`pr-hygiene.yml` runs three checks on pull requests from people who are not bots:
+`pr-hygiene.yml` runs four checks on pull requests from people who are not bots:
 
+- **Account age**: authors without write access must have a GitHub account at least `minimum-account-age-days` old (30 by default). A younger account fails the check; the pull request is not labelled, commented on or closed.
 - **Accepted issue linked**: authors without write access must link an open issue labelled `accepted` with a closing keyword (`Fixes #12`, `closes: #12`, an issue URL; the first 10 are checked), or write `Linked issue: trivial`. Otherwise the pull request is labelled `needs-issue`, gets a comment and is closed. When the check later passes, it clears the label and reopens the pull request, but only if this check closed it: someone else closing it, or a `stale` label, keeps it closed.
 - **Commits signed**: requests changes while any commit is unverified, and dismisses that review once every commit verifies. GitHub lists at most 250 commits per pull request, so enforce signing with the branch ruleset's "Require signed commits" too; this check is the explanation contributors see.
 - **No unreviewed AI attribution**: authors without write access must not leave AI tool attribution in the title, description, commits or branch name.
@@ -322,6 +323,16 @@ Optional inputs, all `true` by default:
 - `linked-issue`: accepted issue linked
 - `signed-commits`: commits signed
 - `attribution`: no unreviewed AI attribution
+
+Set `minimum-account-age-days` to change the account age the account age check requires, or to `0` or less to turn it off:
+
+```yaml
+jobs:
+  pr-hygiene:
+    uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@<release commit SHA> # v0.8.0
+    with:
+      minimum-account-age-days: 180
+```
 
 A turned-off check reports as skipped. Checks report as `pr-hygiene / <check name>`; update any ruleset that requires them by their old names.
 
