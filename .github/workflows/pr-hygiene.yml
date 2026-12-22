@@ -24,15 +24,21 @@ on:
         type: number
         default: 30
       max-added-lines:
-        description: "Most lines a pull request may add, not counting lock files; 0 or less turns the check off"
+        description: "Most lines a pull request may add, not counting max-added-lines-exclude files; 0 or less turns the check off"
         required: false
         type: number
         default: 1000
       max-added-lines-exclude:
-        description: "Newline-separated globs of more files not to count, matched against the full path; * also matches /"
+        description: "Newline-separated globs of files not to count, matched against the full path; * also matches /"
         required: false
         type: string
-        default: ""
+        default: |
+          *.lock
+          *.lockb
+          *pnpm-lock.yaml
+          *package-lock.json
+          *npm-shrinkwrap.json
+          *go.sum
 
 env:
   GH_TOKEN: ${{ github.token }}
@@ -125,8 +131,7 @@ jobs:
             exit 0
           fi
 
-          mapfile -t patterns < <(printf '%s\n' '*.lock' '*.lockb' '*pnpm-lock.yaml' '*package-lock.json' '*npm-shrinkwrap.json' '*go.sum' "$EXCLUDE" \
-            | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; /^$/d')
+          mapfile -t patterns < <(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; /^$/d' <<<"$EXCLUDE")
 
           excluded() {
             local pattern
@@ -169,7 +174,7 @@ jobs:
           $MARKER
           Hi @$AUTHOR,
 
-          Thanks for the pull request. It adds $total lines, not counting lock files and other excluded files, and we only accept pull requests that add up to $MAX_LINES, so we've closed this one.
+          Thanks for the pull request. It adds $total lines, not counting excluded files, and we only accept pull requests that add up to $MAX_LINES, so we've closed this one.
 
           Please split it into smaller pull requests that can each be reviewed on their own. The largest files are:
 
