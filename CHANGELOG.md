@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pr-hygiene.yml` adds a pull request size check: authors without write access
   may add at most `max-added-lines` lines, not counting files that match
   `max-added-lines-exclude` (lock files by default); on by default at 1000 lines, `0` turns it off
+- `pr-hygiene.yml` adds a restricted files check: pull requests from authors
+  without write access that change files matching `restricted-files` are
+  closed; on by default for `.github/*`, `""` turns it off
 
 ## [0.7.1] - 2026-12-10
 

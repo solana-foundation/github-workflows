@@ -39,6 +39,12 @@ on:
           *package-lock.json
           *npm-shrinkwrap.json
           *go.sum
+      restricted-files:
+        description: "Newline-separated globs of files authors without write access may not change, matched against the full path; * also matches /; empty turns the check off"
+        required: false
+        type: string
+        default: |
+          .github/*
 
 env:
   GH_TOKEN: ${{ github.token }}
@@ -191,6 +197,100 @@ jobs:
           fi
           exit 1
 
+  restricted_files:
+    name: Restricted files unchanged
+    if: inputs.restricted-files != '' && github.event.pull_request.user.type != 'Bot'
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MARKER: <!-- restricted-files -->
+    steps:
+      - name: Require restricted files to be unchanged by external authors
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          RESTRICTED: ${{ inputs.restricted-files }}
+          STATE: ${{ github.event.pull_request.state }}
+        run: |
+          permission=$(gh api "repos/$GH_REPO/collaborators/$AUTHOR/permission" 2>/dev/null | jq -r '.permission // "none"')
+          if [[ "$permission" == "admin" || "$permission" == "write" || "$permission" == "maintain" ]]; then
+            echo "Author has $permission access; skipping."
+            exit 0
+          fi
+
+          # GitHub lists at most 3,000 files per pull request, so a restricted file past that would go unseen.
+          changed=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq '.changed_files')
+          if (( changed > 3000 )); then
+            echo "::error::$changed changed files; GitHub lists only 3000, so restricted file changes can't be ruled out."
+            exit 1
+          fi
+
+          mapfile -t patterns < <(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; /^$/d' <<<"$RESTRICTED")
+
+          restricted() {
+            local pattern
+            for pattern in "${patterns[@]}"; do
+              [[ "$1" == $pattern ]] && return 0
+            done
+            return 1
+          }
+
+          # A rename lists only the new path as filename; previous_filename catches moving a restricted file away.
+          files=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER/files?per_page=100" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty) | gsub("[\\r\\n]"; "?")')
+
+          hits=""
+          while IFS= read -r path; do
+            if [[ -n "$path" ]] && restricted "$path"; then
+              hits+="$path"$'\n'
+            fi
+          done <<<"$files"
+          hits=$(sort -u <<<"$hits" | sed '/^$/d')
+
+          if [[ -z "$hits" ]]; then
+            echo "No restricted files changed."
+            exit 0
+          fi
+
+          echo "::error::Only authors with write access may change these files:"
+          echo "$hits"
+
+          if gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" --paginate \
+            | jq -es --arg marker "$MARKER" \
+              'add | any(.[]; .user.login == "github-actions[bot]" and (.body | startswith($marker)))' >/dev/null; then
+            echo "Already commented; a maintainer can reopen this pull request to accept it."
+            exit 1
+          fi
+
+          # A comment body is limited to 65,536 characters, so list only the first files.
+          listed=$(sed -n '1,20p' <<<"$hits")
+          count=$(wc -l <<<"$hits")
+          if (( count > 20 )); then
+            listed+=$'\n'"... and $((count - 20)) more"
+          fi
+
+          gh pr comment "$PR_NUMBER" --body "$(cat <<COMMENT
+          $MARKER
+          Hi @$AUTHOR,
+
+          Thanks for the pull request. Only maintainers may change certain files in this repository, so we've closed this one because it changes:
+
+          \`\`\`
+          $listed
+          \`\`\`
+
+          Please open a new pull request without changes to these files. If they need to change, explain why in a comment and a maintainer can reopen this pull request.
+          COMMENT
+          )"
+
+          if [[ "$STATE" == "open" ]]; then
+            gh pr close "$PR_NUMBER"
+          fi
+          exit 1
+
   linked_issue:
     name: Accepted issue linked
     if: inputs.linked-issue && github.event.pull_request.user.type != 'Bot'
@@ -205,6 +305,7 @@ jobs:
       ISSUE_LABEL: accepted
       MARKER: <!-- needs-issue -->
       SIZE_MARKER: <!-- max-added-lines -->
+      RESTRICTED_MARKER: <!-- restricted-files -->
     steps:
       - name: Require a linked issue a maintainer has accepted
         env:
@@ -229,7 +330,7 @@ jobs:
             if gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name' | grep -qixF stale; then
               return 0
             fi
-            if ! bot_commented "$MARKER" || bot_commented "$SIZE_MARKER"; then
+            if ! bot_commented "$MARKER" || bot_commented "$SIZE_MARKER" || bot_commented "$RESTRICTED_MARKER"; then
               return 0
             fi
             closer=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/events" --paginate \
