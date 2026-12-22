@@ -5,20 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.0] - 2026-12-22
 
-- `tidy-audit-fix.mjs` writes advisory overrides as `^X` instead of `>=X`, so a
-  later lockfile refresh can never force a new major version into dependents;
-  pnpm 10.15.1 writes `>=X`
-- `pr-hygiene.yml` adds an account age check: authors without write access
-  need a GitHub account at least `minimum-account-age-days` old; on by
-  default at 30 days, `0` turns it off
-- `pr-hygiene.yml` adds a pull request size check: authors without write access
-  may add at most `max-added-lines` lines, not counting files that match
-  `max-added-lines-exclude` (lock files by default); on by default at 1000 lines, `0` turns it off
+- Add `dependabot-dedupe.yml` reusable workflow: runs `pnpm dedupe` on
+  Dependabot pull requests that change `pnpm-lock.yaml` and commits the result
+  to the Dependabot branch with `GITHUB_TOKEN`; needs no GitHub App or secrets
+- `pr-hygiene.yml` adds an account age check: pull requests from authors
+  without write access whose GitHub account is younger than
+  `minimum-account-age-days` are closed; on by default at 30 days, `0` turns
+  it off
+- `pr-hygiene.yml` adds a pull request size check: pull requests from authors
+  without write access that add more than `max-added-lines` lines are closed;
+  files that match `max-added-lines-exclude` (lock files by default) do not
+  count; on by default at 1000 lines, `0` turns it off
 - `pr-hygiene.yml` adds a restricted files check: pull requests from authors
   without write access that change files matching `restricted-files` are
   closed; on by default for `.github/*`, `""` turns it off
+- `tidy-audit-fix.mjs` writes advisory overrides as `^X` instead of `>=X`, so a
+  later lockfile refresh can never force a new major version into dependents;
+  pnpm 10.15.1 writes `>=X`
 
 ## [0.7.1] - 2026-12-10
 
