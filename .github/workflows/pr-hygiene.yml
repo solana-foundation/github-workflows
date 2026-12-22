@@ -23,6 +23,16 @@ on:
         required: false
         type: number
         default: 30
+      max-added-lines:
+        description: "Most lines a pull request may add, not counting lock files; 0 or less turns the check off"
+        required: false
+        type: number
+        default: 1000
+      max-added-lines-exclude:
+        description: "Newline-separated globs of more files not to count, matched against the full path; * also matches /"
+        required: false
+        type: string
+        default: ""
 
 env:
   GH_TOKEN: ${{ github.token }}
@@ -90,6 +100,92 @@ jobs:
           fi
           exit 1
 
+  added_lines:
+    name: Pull request size
+    if: inputs.max-added-lines > 0 && github.event.pull_request.user.type != 'Bot'
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MARKER: <!-- max-added-lines -->
+    steps:
+      - name: Require a pull request within the added lines limit
+        env:
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          MAX_LINES: ${{ inputs.max-added-lines }}
+          EXCLUDE: ${{ inputs.max-added-lines-exclude }}
+          STATE: ${{ github.event.pull_request.state }}
+        run: |
+          permission=$(gh api "repos/$GH_REPO/collaborators/$AUTHOR/permission" 2>/dev/null | jq -r '.permission // "none"')
+          if [[ "$permission" == "admin" || "$permission" == "write" || "$permission" == "maintain" ]]; then
+            echo "Author has $permission access; skipping."
+            exit 0
+          fi
+
+          mapfile -t patterns < <(printf '%s\n' '*.lock' '*.lockb' '*pnpm-lock.yaml' '*package-lock.json' '*npm-shrinkwrap.json' '*go.sum' "$EXCLUDE" \
+            | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//; /^$/d')
+
+          excluded() {
+            local pattern
+            for pattern in "${patterns[@]}"; do
+              [[ "$1" == $pattern ]] && return 0
+            done
+            return 1
+          }
+
+          files=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER/files?per_page=100" --paginate \
+            --jq '.[] | select(.additions > 0) | [.additions, .filename] | @tsv')
+
+          total=0
+          counted=""
+          while IFS=$'\t' read -r additions path; do
+            if [[ -z "$path" ]] || excluded "$path"; then
+              continue
+            fi
+            total=$((total + additions))
+            counted+="+$additions $path"$'\n'
+          done <<<"$files"
+
+          if jq -en --argjson total "$total" --argjson max "$MAX_LINES" '$total <= $max' >/dev/null; then
+            echo "$total added lines, within the limit of $MAX_LINES."
+            exit 0
+          fi
+
+          largest=$(sort -t+ -k2 -rn <<<"$counted" | sed -n '1,5p')
+          echo "::error::$total added lines, over the limit of $MAX_LINES. Largest files:"
+          echo "$largest"
+
+          if gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" --paginate \
+            | jq -es --arg marker "$MARKER" \
+              'add | any(.[]; .user.login == "github-actions[bot]" and (.body | startswith($marker)))' >/dev/null; then
+            echo "Already commented; a maintainer can reopen this pull request to accept it."
+            exit 1
+          fi
+
+          gh pr comment "$PR_NUMBER" --body "$(cat <<COMMENT
+          $MARKER
+          Hi @$AUTHOR,
+
+          Thanks for the pull request. It adds $total lines, not counting lock files and other excluded files, and we only accept pull requests that add up to $MAX_LINES, so we've closed this one.
+
+          Please split it into smaller pull requests that can each be reviewed on their own. The largest files are:
+
+          \`\`\`
+          $largest
+          \`\`\`
+
+          If the change can't be split, explain why in a comment and a maintainer can reopen this pull request.
+          COMMENT
+          )"
+
+          if [[ "$STATE" == "open" ]]; then
+            gh pr close "$PR_NUMBER"
+          fi
+          exit 1
+
   linked_issue:
     name: Accepted issue linked
     if: inputs.linked-issue && github.event.pull_request.user.type != 'Bot'
@@ -103,6 +199,7 @@ jobs:
       LABEL: needs-issue
       ISSUE_LABEL: accepted
       MARKER: <!-- needs-issue -->
+      SIZE_MARKER: <!-- max-added-lines -->
     steps:
       - name: Require a linked issue a maintainer has accepted
         env:
@@ -118,7 +215,7 @@ jobs:
 
           bot_commented() {
             gh api "repos/$GH_REPO/issues/$PR_NUMBER/comments" --paginate \
-              | jq -es --arg marker "$MARKER" \
+              | jq -es --arg marker "$1" \
                 'add | any(.[]; .user.login == "github-actions[bot]" and (.body | startswith($marker)))' >/dev/null
           }
 
@@ -127,7 +224,7 @@ jobs:
             if gh pr view "$PR_NUMBER" --json labels --jq '.labels[].name' | grep -qixF stale; then
               return 0
             fi
-            if ! bot_commented; then
+            if ! bot_commented "$MARKER" || bot_commented "$SIZE_MARKER"; then
               return 0
             fi
             closer=$(gh api "repos/$GH_REPO/issues/$PR_NUMBER/events" --paginate \
@@ -182,7 +279,7 @@ jobs:
             gh pr edit "$PR_NUMBER" --add-label "$LABEL"
           fi
 
-          if ! bot_commented; then
+          if ! bot_commented "$MARKER"; then
             gh pr comment "$PR_NUMBER" --body "$(cat <<COMMENT
           $MARKER
           Hi @$AUTHOR,

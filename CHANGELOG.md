@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `pr-hygiene.yml` adds an account age check: authors without write access
   need a GitHub account at least `minimum-account-age-days` old; on by
   default at 30 days, `0` turns it off
+- `pr-hygiene.yml` adds a pull request size check: authors without write access
+  may add at most `max-added-lines` lines, not counting lock files and
+  `max-added-lines-exclude` globs; on by default at 1000 lines, `0` turns it off
 
 ## [0.7.1] - 2026-12-10
 
