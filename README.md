@@ -272,10 +272,11 @@ The report is posted as `github-actions[bot]` as written, so code the benchmark 
 
 ### PR hygiene
 
-`pr-hygiene.yml` runs four checks on pull requests from people who are not bots:
+`pr-hygiene.yml` runs five checks on pull requests from people who are not bots:
 
 - **Account age**: authors without write access must have a GitHub account at least `minimum-account-age-days` old (30 by default). Otherwise the pull request gets a comment saying when the account qualifies and is closed. This happens once per pull request, so a maintainer can reopen it to accept it anyway; the check stays failed.
-- **Accepted issue linked**: authors without write access must link an open issue labelled `accepted` with a closing keyword (`Fixes #12`, `closes: #12`, an issue URL; the first 10 are checked), or write `Linked issue: trivial`. Otherwise the pull request is labelled `needs-issue`, gets a comment and is closed. When the check later passes, it clears the label and reopens the pull request, but only if this check closed it: someone else closing it, or a `stale` label, keeps it closed.
+- **Pull request size**: authors without write access may add at most `max-added-lines` lines (1000 by default). Deleted lines and files matching `max-added-lines-exclude` (lock files by default) do not count. Otherwise the pull request gets a comment listing its largest files and asking for smaller pull requests, and is closed. This happens once per pull request, so a maintainer can reopen it to accept it anyway; the check stays failed. GitHub lists at most 3,000 files per pull request, so files past that are not counted.
+- **Accepted issue linked**: authors without write access must link an open issue labelled `accepted` with a closing keyword (`Fixes #12`, `closes: #12`, an issue URL; the first 10 are checked), or write `Linked issue: trivial`. Otherwise the pull request is labelled `needs-issue`, gets a comment and is closed. When the check later passes, it clears the label and reopens the pull request, but only if this check closed it: someone else closing it, a `stale` label, or the size check having closed it keeps it closed.
 - **Commits signed**: requests changes while any commit is unverified, and dismisses that review once every commit verifies. GitHub lists at most 250 commits per pull request, so enforce signing with the branch ruleset's "Require signed commits" too; this check is the explanation contributors see.
 - **No unreviewed AI attribution**: authors without write access must not leave AI tool attribution in the title, description, commits or branch name.
 
@@ -332,6 +333,21 @@ jobs:
     uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@<release commit SHA> # v0.8.0
     with:
       minimum-account-age-days: 180
+```
+
+Set `max-added-lines` to change the size limit, or to `0` or less to turn the check off. `max-added-lines-exclude` lists the files not to count, one glob per line; the default is `*.lock`, `*.lockb`, `*pnpm-lock.yaml`, `*package-lock.json`, `*npm-shrinkwrap.json` and `*go.sum`. Setting it replaces the default, so repeat the lock files you use. Globs match the full path and `*` also matches `/`:
+
+```yaml
+jobs:
+  pr-hygiene:
+    uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@<release commit SHA> # v0.8.0
+    with:
+      max-added-lines: 500
+      max-added-lines-exclude: |
+        *.lock
+        *pnpm-lock.yaml
+        */generated/*
+        idl/*.json
 ```
 
 A turned-off check reports as skipped. Checks report as `pr-hygiene / <check name>`; update any ruleset that requires them by their old names.
