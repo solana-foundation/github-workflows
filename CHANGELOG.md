@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+- `audit-fix.yml` fixes advisories against the pnpm pinned in `packageManager`
+  by bumping `packageManager`; it used to add an override that had no effect
+  and open a pull request that left the advisory in place
+
 ## [0.8.0] - 2026-12-22
 
 - Add `dependabot-dedupe.yml` reusable workflow: runs `pnpm dedupe` on
